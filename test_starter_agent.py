@@ -188,6 +188,25 @@ class StarterAgentTests(unittest.TestCase):
         self.assertEqual(member["status"], "provisional")
         self.assertEqual(member["evidence"]["mailbox"], True)
 
+    def test_artifact_lookup_finds_target_before_a_later_message(self):
+        target = {
+            "seq": 75,
+            "from": TEST_DID,
+            "text": "contribution:v1 task=0123456789abcdef summary=" + "useful " * 8,
+        }
+        later = {"seq": 76, "from": TEST_DID, "text": "a later message"}
+        payload = json.dumps({"messages": [target, later]})
+
+        with mock.patch.object(
+            starter_agent.technocore, "_request", return_value=payload
+        ) as request:
+            result = starter_agent._artifact_message("technocore-setup-check", 75)
+
+        self.assertEqual(result, target)
+        request.assert_called_once_with(
+            "/r/technocore-setup-check?since=74&format=json&limit=200"
+        )
+
     def test_control_room_is_owned_and_does_not_accept_commands(self):
         definition = starter_agent.SERVICES[starter_agent.CANONICAL_ROOM]
         self.assertTrue(definition["owned"])
