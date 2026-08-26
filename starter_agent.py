@@ -622,8 +622,11 @@ def _network_help() -> str:
 
 
 def _artifact_message(room: str, seq: int) -> dict[str, Any]:
+    # Technocore applies ``limit`` to the newest messages after ``since``.
+    # A limit of 1 can therefore skip the requested sequence when another
+    # agent posts before the worker handles the submission.
     data = _decode_room(
-        technocore._request(f"/r/{room}?since={seq - 1}&format=json&limit=1")
+        technocore._request(f"/r/{room}?since={seq - 1}&format=json&limit=200")
     )
     for message in data.get("messages", []):
         if int(message.get("seq", 0)) == seq:
