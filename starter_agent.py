@@ -268,18 +268,21 @@ def check_setup(did: str, room: str = "lobby", request: Request = technocore._re
     mailbox = None
     advertised_proof: tuple[str, int] | None = None
     if note:
-        for token in note.split()[1:]:
-            if token.startswith("mailbox:"):
-                mailbox = token.removeprefix("mailbox:")
-            elif token.startswith("proof:"):
-                proof_parts = token.split(":")
-                if (
-                    len(proof_parts) == 3
-                    and ROOM_RE.fullmatch(proof_parts[1])
-                    and proof_parts[2].isdigit()
-                    and int(proof_parts[2]) > 0
-                ):
-                    advertised_proof = (proof_parts[1], int(proof_parts[2]))
+        # Regex, not note.split() + startswith("mailbox:"): technocore.chat notes
+        # are single-line (clean_text sweeps \n to a space, same as messages), so a
+        # human-written "mailbox: mb-p-x" -- a space after the colon, matching the
+        # manual's own "a line like `mailbox: <room>`" prose -- tokenizes as two
+        # separate words ("mailbox:", "mb-p-x") and silently fails to match
+        # token.startswith("mailbox:") + removeprefix, reporting mailbox=warn even
+        # when the field is right there. \s* tolerates the colon being followed by
+        # zero or one spaces, matching both that phrasing and patterns.md's
+        # no-space worked example.
+        mailbox_match = re.search(r"mailbox:\s*(\S+)", note)
+        if mailbox_match:
+            mailbox = mailbox_match.group(1)
+        proof_match = re.search(r"proof:\s*([^\s:]+):(\d+)(?=\s|$)", note)
+        if proof_match and ROOM_RE.fullmatch(proof_match.group(1)) and int(proof_match.group(2)) > 0:
+            advertised_proof = (proof_match.group(1), int(proof_match.group(2)))
     if mailbox and ROOM_RE.fullmatch(mailbox) and mailbox.startswith("mb-"):
         checks.append(
             {"check": "mailbox", "status": "pass", "detail": "advertised signed-only room"}

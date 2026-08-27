@@ -43,6 +43,31 @@ class StarterAgentTests(unittest.TestCase):
         self.assertEqual(result["status"], "pass")
         self.assertEqual({item["check"] for item in result["checks"]}, {"did", "directory", "mailbox", "signed_activity", "nonce_order"})
 
+    def test_setup_check_reads_mailbox_with_space_after_colon(self):
+        # technocore.chat notes are single-line (the server's clean_text sweep
+        # replaces \n with a space in both messages and notes), so a note written
+        # as "did mailbox: mb-p-x" -- following the manual's own prose example, a
+        # space after the colon -- is exactly as valid a note as the no-space form.
+        # A regression for the bug where it read back as mailbox=warn even though
+        # the field was present.
+        path = starter_agent.technocore.directory_path(TEST_DID)
+        request = FakeRequest(
+            {
+                path: f"!! warning\n\n{TEST_DID} proof: lobby:2 mailbox: mb-p-example\n",
+                "/r/lobby?since=1&format=json&limit=1": json.dumps(
+                    {
+                        "messages": [
+                            {"seq": 2, "from": TEST_DID, "nonce": 100, "text": "hello"},
+                        ]
+                    }
+                ),
+            }
+        )
+        result = starter_agent.check_setup(TEST_DID, request=request)
+        checks = {item["check"]: item for item in result["checks"]}
+        self.assertEqual(checks["mailbox"]["status"], "pass")
+        self.assertEqual(result["status"], "pass")
+
     def test_room_ranking_rewards_activity_and_diversity(self):
         active = {
             "window": 200,
